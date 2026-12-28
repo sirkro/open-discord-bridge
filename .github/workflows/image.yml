@@ -1,0 +1,44 @@
+name: image
+
+# Only in this fork: builds the bridge image from main, so it gets security fixes in Go, Alpine
+# and the packages. release.yml is the original project's, and only runs on v* tags.
+# Run it by hand (Actions > image > Run workflow) to build again with the newest Go and Alpine patches.
+on:
+  push:
+    branches: [main]
+    paths: ["bridge/**", ".github/workflows/image.yml"]
+  pull_request:
+    paths: ["bridge/**", ".github/workflows/image.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: image-${{ github.ref }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Test
+        run: docker run --rm -v "$PWD/bridge:/src" -w /src golang:1.27-alpine sh -c 'go vet ./... && go test ./...'
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: bridge
+          pull: true
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ghcr.io/${{ github.repository_owner }}/open-discord-bridge:latest
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
