@@ -8,7 +8,7 @@
 #
 # This is a reference; adapt the base image and its entrypoint to your own Factorio image.
 
-FROM golang:1.25-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY bridge/go.mod bridge/go.sum ./
 RUN go mod download

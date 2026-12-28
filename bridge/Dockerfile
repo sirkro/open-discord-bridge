@@ -1,5 +1,5 @@
 # ── Build ────────────────────────────────────────────────────────────────────
-FROM golang:1.25-alpine AS build
+FROM golang:1.27-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
@@ -7,8 +7,9 @@ COPY . .
 RUN CGO_ENABLED=0 GOOS=linux go build -ldflags "-s -w" -o /out/odb-bridge ./cmd/bridge
 
 # ── Runtime ──────────────────────────────────────────────────────────────────
-FROM alpine:3.20
-RUN apk add --no-cache ca-certificates \
+FROM alpine:3.24
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates \
     && adduser -D -u 10001 bridge
 COPY --from=build /out/odb-bridge /usr/local/bin/odb-bridge
 # Ship the OpenAPI spec for reference inside the image.
